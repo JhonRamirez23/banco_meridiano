@@ -4,39 +4,31 @@ Backend de la Parte 1 de la prueba técnica. Implementa simulación y radicació
 
 ## Requisitos
 
-- Java 21.
-- Maven 3.9 o superior, o el Maven de IntelliJ IDEA.
-- Docker Desktop para PostgreSQL local y para las pruebas con Testcontainers.
+- Docker Desktop (o Docker Engine con Docker Compose).
 
-## Preparar PostgreSQL
+## Ejecutar la aplicación completa
 
-Desde `backend`, usa el `.env` local existente. Si todavía no tienes uno, crea una copia de la plantilla:
+Desde la raíz del repositorio, crea `.env` desde la plantilla si aún no existe. Los valores de la plantilla son ficticios y están destinados al entorno local:
 
 ```powershell
-Copy-Item .env.example .env
+Copy-Item backend\.env.example backend\.env
 ```
 
-Inicia el servicio definido en `backend/compose.yaml`:
+Luego construye e inicia PostgreSQL y el backend con un solo comando:
 
 ```powershell
-docker compose up -d
+docker compose --env-file backend/.env -f backend/compose.yaml up --build
 ```
 
-La aplicación lee las variables `POSTGRES_DB`, `POSTGRES_USER` y `POSTGRES_PASSWORD` desde `.env`. El esquema y los seis datos de libranza de ejemplo se cargan idempotentemente con R2DBC.
+La API queda disponible en `http://localhost:8080`. Compose espera a que PostgreSQL acepte conexiones antes de iniciar el backend; la aplicación aplica el esquema y los datos de ejemplo al arrancar. Para detener los servicios, presiona `Ctrl+C` y ejecuta `docker compose --env-file backend/.env -f backend/compose.yaml down`.
 
-## Ejecutar el backend
+Si ya tienes `backend/.env` y un volumen de PostgreSQL inicializado, conserva ese archivo: las credenciales deben coincidir con las usadas al inicializar el volumen. En ejecuciones posteriores puedes omitir `--build` si no cambió el código.
 
-Desde `backend`, con Maven instalado:
-
-```powershell
-mvn spring-boot:run
-```
-
-También puedes iniciar `LibranzaApiApplication` desde IntelliJ IDEA. El API queda disponible en `http://localhost:8080`.
+También se puede ejecutar el backend desde IntelliJ o con Maven; en ese caso PostgreSQL debe estar iniciado y la aplicación debe ejecutarse desde `backend` para leer ese `.env`.
 
 ## Ejecutar las pruebas
 
-Desde `backend`, con Maven instalado. En IntelliJ IDEA también puedes ejecutar el objetivo `test` desde la ventana Maven:
+Para ejecutar las pruebas manualmente se requiere Java 21, Maven y Docker activo. Desde `backend`, ejecuta:
 
 ```powershell
 mvn test
