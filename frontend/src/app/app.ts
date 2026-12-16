@@ -4,13 +4,33 @@ import { Component, DestroyRef, OnInit, PLATFORM_ID, inject, signal } from '@ang
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { catchError, debounceTime, map, of, startWith, switchMap, tap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { SimulacionApi, SimulacionRequest, SimulacionResponse } from './simulacion.api';
+import {
+  RadicacionResponse,
+  SimulacionApi,
+  SimulacionRequest,
+  SimulacionResponse,
+} from './simulacion.api';
 import { montoValidator, plazoValidator } from './simulacion.validators';
 
 type EstadoSimulacion = {
   resultado: SimulacionResponse | null;
   error: string | null;
 };
+
+export function simulacionPuedeRadicarse(
+  respuesta: SimulacionResponse | null,
+  montoActual: number | null,
+  plazoActual: number | null,
+  simulacionPendiente: boolean,
+): boolean {
+  const simulacion = respuesta?.simulacion;
+  return simulacionPendiente === false
+    && simulacion?.viable === true
+    && montoActual !== null
+    && plazoActual !== null
+    && simulacion.monto === montoActual
+    && simulacion.plazoMeses === plazoActual;
+}
 
 @Component({
   selector: 'app-root',
@@ -30,6 +50,9 @@ export class App implements OnInit {
   protected readonly resultado = signal<SimulacionResponse | null>(null);
   protected readonly cargando = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly radicando = signal(false);
+  protected readonly resultadoRadicacion = signal<RadicacionResponse | null>(null);
+  protected readonly errorRadicacion = signal<string | null>(null);
 
   ngOnInit(): void {
     if (!this.esNavegador) return;
@@ -41,6 +64,8 @@ export class App implements OnInit {
           this.cargando.set(true);
           this.resultado.set(null);
           this.error.set(null);
+          this.resultadoRadicacion.set(null);
+          this.errorRadicacion.set(null);
         }),
         debounceTime(400),
         switchMap((valores) => {
@@ -89,5 +114,48 @@ export class App implements OnInit {
   protected get errorPlazo(): boolean {
     const control = this.formulario.controls.plazoMeses;
     return control.invalid && (control.dirty || control.touched);
+  }
+
+  protected get puedeRadicar(): boolean {
+    const valores = this.formulario.getRawValue();
+    return !this.radicando()
+      && this.resultadoRadicacion() === null
+      && simulacionPuedeRadicarse(
+        this.resultado(),
+        valores.monto,
+        valores.plazoMeses,
+        this.cargando(),
+      );
+  }
+
+  protected radicar(): void {
+    if (!this.puedeRadicar) return;
+
+    const simulacion = this.resultado()?.simulacion;
+    if (!simulacion) return;
+
+    this.radicando.set(true);
+    this.errorRadicacion.set(null);
+    this.api.radicar({
+      monto: simulacion.monto,
+      plazoMeses: simulacion.plazoMeses,
+      cuotaTotalAceptada: simulacion.cuotaTotal,
+    }).pipe(
+      catchError((error: HttpErrorResponse) => {
+        const codigo = error.error?.codigo;
+        const mensajes: Record<string, string> = {
+          SOLICITUD_EN_CURSO: 'Ya tienes una solicitud de libranza en curso.',
+          PLAZO_EXCEDE_EDAD: 'El plazo supera la edad máxima permitida.',
+          CAPACIDAD_INSUFICIENTE: 'La cuota supera tu capacidad disponible.',
+          CUOTA_DESACTUALIZADA: 'Las condiciones cambiaron. Vuelve a simular para continuar.',
+        };
+        this.errorRadicacion.set(mensajes[codigo] ?? 'No fue posible radicar la solicitud. Intenta de nuevo.');
+        return of(null);
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((respuesta) => {
+      if (respuesta) this.resultadoRadicacion.set(respuesta);
+      this.radicando.set(false);
+    });
   }
 }

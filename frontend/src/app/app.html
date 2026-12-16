@@ -28,6 +28,7 @@
               max="80000000"
               step="100000"
               formControlName="monto"
+              [readOnly]="radicando()"
               [attr.aria-invalid]="errorMonto"
               [attr.aria-describedby]="errorMonto ? 'monto-ayuda monto-error' : 'monto-ayuda'"
               placeholder="Ej. 35000000"
@@ -50,6 +51,7 @@
               max="120"
               step="1"
               formControlName="plazoMeses"
+              [readOnly]="radicando()"
               [attr.aria-invalid]="errorPlazo"
               [attr.aria-describedby]="errorPlazo ? 'plazo-ayuda plazo-error' : 'plazo-ayuda'"
               placeholder="Ej. 84"
@@ -107,12 +109,33 @@
               @if (!detalle.viable && detalle.motivo) {
                 <p class="field-error">{{ detalle.motivo }}</p>
               }
+              <button class="primary-button" type="button" [disabled]="!puedeRadicar" (click)="radicar()">
+                {{ radicando() ? 'Radicando solicitud…' : 'Aceptar simulación' }}
+              </button>
+              @if (errorRadicacion()) {
+                <p class="field-error" role="alert">{{ errorRadicacion() }}</p>
+              }
             </div>
           } @else {
             <p class="status-message">Completa ambos campos para ver la cuota estimada.</p>
           }
         } @else {
           <p class="status-message">Ingresa un monto y un plazo para consultar tus condiciones.</p>
+        }
+
+        @if (resultadoRadicacion(); as solicitud) {
+          <section class="confirmation" role="status" aria-live="polite" aria-labelledby="confirmation-title">
+            <p class="eyebrow">Solicitud enviada</p>
+            <h2 id="confirmation-title">Tu libranza fue radicada</h2>
+            <p>Número de solicitud: <strong>{{ solicitud.id }}</strong></p>
+            <dl class="quote-breakdown">
+              <div><dt>Monto</dt><dd>{{ pesos(solicitud.monto) }}</dd></div>
+              <div><dt>Plazo</dt><dd>{{ solicitud.plazoMeses }} meses</dd></div>
+              <div><dt>Cuota total mensual</dt><dd>{{ pesos(solicitud.cuotaTotal) }}</dd></div>
+              <div><dt>Cuenta de abono</dt><dd>{{ solicitud.cuentaAbono }}</dd></div>
+              <div><dt>Radicada en</dt><dd>{{ solicitud.radicadaEn }}</dd></div>
+            </dl>
+          </section>
         }
       </section>
     </section>

@@ -261,6 +261,42 @@ h1 {
   font-weight: 800;
 }
 
+.primary-button {
+  min-height: 2.75rem;
+  margin-top: 1.25rem;
+  padding: 0.65rem 1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  color: #fff;
+  background: #124f85;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-button:hover:not(:disabled) {
+  background: #0d3e6b;
+}
+
+.primary-button:disabled {
+  color: #40566d;
+  background: #dce5ed;
+  cursor: not-allowed;
+}
+
+.confirmation {
+  margin-top: 1.25rem;
+  padding: 1.25rem;
+  border: 1px solid #8bb8a3;
+  border-radius: 0.75rem;
+  background: #f2faf5;
+}
+
+.confirmation h2 {
+  margin-bottom: 0.5rem;
+  color: #145b36;
+}
+
 .status-message,
 .notice {
   margin: 0;
