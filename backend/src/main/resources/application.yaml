@@ -7,3 +7,23 @@ spring:
     url: r2dbc:postgresql://localhost:5432/${POSTGRES_DB}
     username: ${POSTGRES_USER}
     password: ${POSTGRES_PASSWORD}
+libranza:
+  tramos-tasa:
+    - plazo-minimo: 12
+      plazo-maximo: 36
+      tasa-ea: 16.8
+    - plazo-minimo: 37
+      plazo-maximo: 72
+      tasa-ea: 18.2
+    - plazo-minimo: 73
+      plazo-maximo: 120
+      tasa-ea: 19.5
+  seguro-por-millon: 950
+  porcentaje-salud: 12
+  porcentaje-capacidad: 50
+  edad-maxima: 85
+  monto-minimo: 1000000
+  monto-maximo: 80000000
+  incremento-monto: 100000
+  plazo-minimo: 12
+  plazo-maximo: 120
