@@ -46,4 +46,4 @@ Ambos endpoints requieren `X-Pensionado-Id`. Los errores usan `application/probl
 ## Pendientes conocidos
 
 - D-06 (`Idempotency-Key`) todavía no está implementada; el diferimiento y el plan de trabajo están en `DECISIONES.md` como borrador para revisión.
-- La Parte 2 (pantalla Angular), la medición k6 y la revisión automática de accesibilidad no se han completado. No hay resultados de rendimiento registrados todavía.
+- La Parte 2 (pantalla Angular) y la revisión automática de accesibilidad siguen pendientes. La medición local con k6 está registrada en `DECISIONES.md`: simulación p95 196,84 ms (objetivo 150 ms, no alcanzado) y radicación p95 147,23 ms (objetivo 300 ms, alcanzado), con 50 VUs y 25.000 iteraciones por escenario.
