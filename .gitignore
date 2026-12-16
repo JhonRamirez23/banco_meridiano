@@ -1,0 +1,8 @@
+### AGENTE ###
+AGENTS.md
+enunciado-candidato.md
+
+# Credenciales locales: versionar solo las plantillas ficticias
+**/.env
+**/.env.*
+!**/.env.example
