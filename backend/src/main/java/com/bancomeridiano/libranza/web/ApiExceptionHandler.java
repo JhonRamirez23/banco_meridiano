@@ -49,9 +49,23 @@ public class ApiExceptionHandler {
 
 	@ExceptionHandler(Exception.class)
 	ResponseEntity<ProblemDetail> manejarErrorInesperado(Exception error) {
+		if (esViolacionDeSolicitudEnCurso(error)) {
+			return respuesta(HttpStatus.UNPROCESSABLE_ENTITY, "SOLICITUD_EN_CURSO", "Solicitud no procesada",
+					"Ya hay una solicitud en curso.", List.of());
+		}
 		log.error("Error interno al procesar la solicitud", error);
 		return respuesta(HttpStatus.INTERNAL_SERVER_ERROR, "ERROR_INTERNO", "Error interno",
 				"No fue posible procesar la solicitud.", List.of());
+	}
+
+	private boolean esViolacionDeSolicitudEnCurso(Throwable error) {
+		for (Throwable actual = error; actual != null; actual = actual.getCause()) {
+			if (actual.getMessage() != null
+					&& actual.getMessage().contains("ux_libranza_radicada_clave")) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private ErrorCampo aErrorCampo(FieldError error) {

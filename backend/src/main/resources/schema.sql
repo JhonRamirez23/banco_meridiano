@@ -27,3 +27,6 @@ ALTER TABLE libranza ADD COLUMN IF NOT EXISTS radicada_en TIMESTAMPTZ;
 
 CREATE INDEX IF NOT EXISTS ix_libranza_pensionado_estado
     ON libranza (pensionado_id, estado);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_libranza_radicada_clave
+    ON libranza (radicada_clave);
