@@ -18,5 +18,12 @@ CREATE TABLE IF NOT EXISTS libranza (
     radicada_clave VARCHAR(20)
 );
 
+ALTER TABLE libranza ADD COLUMN IF NOT EXISTS monto BIGINT;
+ALTER TABLE libranza ADD COLUMN IF NOT EXISTS plazo_meses INTEGER;
+ALTER TABLE libranza ADD COLUMN IF NOT EXISTS tasa_ea NUMERIC(5, 2);
+ALTER TABLE libranza ADD COLUMN IF NOT EXISTS cuota_credito BIGINT;
+ALTER TABLE libranza ADD COLUMN IF NOT EXISTS seguro BIGINT;
+ALTER TABLE libranza ADD COLUMN IF NOT EXISTS radicada_en TIMESTAMPTZ;
+
 CREATE INDEX IF NOT EXISTS ix_libranza_pensionado_estado
     ON libranza (pensionado_id, estado);

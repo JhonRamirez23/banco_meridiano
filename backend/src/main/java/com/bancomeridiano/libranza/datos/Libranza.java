@@ -1,5 +1,8 @@
 package com.bancomeridiano.libranza.datos;
 
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
 
@@ -20,4 +23,10 @@ public class Libranza {
 	private long cuotaMensual;
 	private String estado;
 	private String radicadaClave;
+	private Long monto;
+	private Integer plazoMeses;
+	private BigDecimal tasaEa;
+	private Long cuotaCredito;
+	private Long seguro;
+	private OffsetDateTime radicadaEn;
 }
