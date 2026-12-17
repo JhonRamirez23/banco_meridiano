@@ -5,38 +5,43 @@ Aplicación de prueba técnica full-stack para simular y radicar libranzas. El b
 ## Requisitos
 
 - Docker Desktop (o Docker Engine con Docker Compose).
+- Git Bash o WSL para ejecutar el lanzador `.sh`.
+- Node.js 22.12 o posterior y npm. El script instala las dependencias del frontend si aún no está creado `frontend/node_modules`.
+- Java 21 solo para ejecutar las pruebas del backend.
 
 ## Ejecutar la aplicación completa
 
-Desde la raíz del repositorio, crea `.env` desde la plantilla si aún no existe. Los valores de la plantilla son ficticios y están destinados al entorno local:
+Desde Git Bash o WSL, en la raíz del repositorio, ejecuta:
 
-```powershell
-Copy-Item backend\.env.example backend\.env
+```bash
+bash ./start.sh
 ```
 
-Luego construye e inicia PostgreSQL y el backend con un solo comando:
+El script crea `backend/.env` desde `.env.example` solo si no existe, instala las dependencias npm si faltan y construye e inicia PostgreSQL y el backend. Luego levanta Angular en la misma terminal. Compose espera a que PostgreSQL esté saludable antes de iniciar la API; la aplicación carga el esquema y los datos de ejemplo al arrancar.
+
+Abre `http://localhost:4200`. La API queda en `http://localhost:8080`; el proxy de Angular reenvía `/api/**` y agrega el encabezado de identidad de desarrollo. El `.env.example` contiene valores ficticios para desarrollo local. Si ya tienes `.env` y un volumen PostgreSQL inicializado, el script conserva ambos.
+
+Presiona `Ctrl+C` para detener Angular y los contenedores. El script ejecuta `docker compose down` y conserva los datos del volumen PostgreSQL.
+
+## Ejecutar verificaciones
+
+Requisitos: Java 21, Docker activo, Node.js 22.12 o posterior y npm. Instala las dependencias del frontend y Chromium una vez:
 
 ```powershell
-docker compose --env-file backend/.env -f backend/compose.yaml up --build
+Set-Location frontend
+npm ci
+npx playwright install chromium
+Set-Location ..
 ```
 
-La API queda disponible en `http://localhost:8080`. Compose espera a que PostgreSQL acepte conexiones antes de iniciar el backend; la aplicación aplica el esquema y los datos de ejemplo al arrancar. Para detener los servicios, presiona `Ctrl+C` y ejecuta `docker compose --env-file backend/.env -f backend/compose.yaml down`.
-
-Si ya tienes `backend/.env` y un volumen de PostgreSQL inicializado, conserva ese archivo: las credenciales deben coincidir con las usadas al inicializar el volumen. En ejecuciones posteriores puedes omitir `--build` si no cambió el código.
-
-También se puede ejecutar el backend desde IntelliJ o con Maven; en ese caso PostgreSQL debe estar iniciado y la aplicación debe ejecutarse desde `backend` para leer ese `.env`.
-
-## Ejecutar las pruebas
-
-Para ejecutar las pruebas manualmente se requiere Java 21, Maven y Docker activo. Desde `backend`, ejecuta:
+Las verificaciones se ejecutan por componente. El backend requiere Docker activo para Testcontainers/PostgreSQL:
 
 ```powershell
-mvn test
+Set-Location backend
+.\mvnw.cmd verify
 ```
 
-Docker debe estar activo porque la prueba de integración usa PostgreSQL con Testcontainers. La última ejecución reportada el 16 de diciembre de 2026 terminó con 18 tests, 0 fallos y `BUILD SUCCESS`.
-
-Para iniciar el cliente, abre otra terminal desde `frontend` y sigue `frontend/README.md`. Las pruebas unitarias se ejecutan con `npx ng test --watch=false`; la auditoría axe/Playwright con `npm run test:a11y` después de instalar Chromium con `npx playwright install chromium`.
+Para Angular y axe/Playwright, sigue los comandos de [frontend/README.md](frontend/README.md). Estas verificaciones no dejan la aplicación iniciada; para usarla, ejecuta `bash ./start.sh`.
 
 ## Endpoints
 
