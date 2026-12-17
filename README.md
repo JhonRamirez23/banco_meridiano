@@ -23,7 +23,7 @@ Abre `http://localhost:4200`. La API queda en `http://localhost:8080`; el proxy 
 
 Presiona `Ctrl+C` para detener Angular y los contenedores. El script ejecuta `docker compose down` y conserva los datos del volumen PostgreSQL.
 
-## Ejecutar verificaciones
+## Ejecutar todas las verificaciones
 
 Requisitos: Java 21, Docker activo, Node.js 22.12 o posterior y npm. Instala las dependencias del frontend y Chromium una vez:
 
@@ -34,14 +34,13 @@ npx playwright install chromium
 Set-Location ..
 ```
 
-Las verificaciones se ejecutan por componente. El backend requiere Docker activo para Testcontainers/PostgreSQL:
+Desde PowerShell, en la raíz del repositorio, ejecuta el único comando de verificación. Incluye backend con Testcontainers/PostgreSQL, pruebas unitarias Angular y auditoría axe/Playwright:
 
 ```powershell
-Set-Location backend
-.\mvnw.cmd verify
+.\verify.ps1
 ```
 
-Para Angular y axe/Playwright, sigue los comandos de [frontend/README.md](frontend/README.md). Estas verificaciones no dejan la aplicación iniciada; para usarla, ejecuta `bash ./start.sh`.
+El script se detiene si una etapa falla y no deja la aplicación iniciada. Para levantar la solución completa, usa `bash ./start.sh` desde Git Bash o WSL. Los comandos por componente están en [frontend/README.md](frontend/README.md).
 
 ## Endpoints
 
