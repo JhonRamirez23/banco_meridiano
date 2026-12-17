@@ -1,0 +1,17 @@
+> **BORRADOR PARA REVISIÓN DE LA PERSONA USUARIA.** Confirmar probabilidades e impacto según el contexto de la sustentación y reescribir antes de la entrega.
+
+# Riesgos técnicos
+
+| Riesgo | Probabilidad | Impacto | Mitigación y comprobación |
+|---|---|---|---|
+| El p95 de simulación supera el objetivo con la carga indicada. | Alta en el entorno medido: se obtuvo 196,84 ms frente a 150 ms. | Alto: incumple el objetivo no funcional del enunciado. | Mantener el script k6 y el perfil de 300.000 libranzas; repetir con equipo y configuración registrados, perfilar consultas y comparar el p95. No declarar cumplido el umbral mientras la medición no sea ≤150 ms. |
+| Una futura integración con pagaduría vuelva a saturar su cupo o afecte la radicación. | Media si se incorpora una dependencia externa; hoy no hay esa llamada (D-10). | Alto: simulaciones y radicaciones podrían quedar indisponibles. | Antes de integrar, probar cuota contratada y fallas 429/timeout; implementar por orden el token bucket de 40 req/s, pool independiente, espera que respete `Retry-After`, instantánea mensual y luego evaluar circuit breaker. |
+| Un reintento tras perder la respuesta no devuelve la misma radicación. | Media. D-06 está diferido; la restricción única solo impide otra RADICADA concurrente. | Alto: confusión y soporte manual; el cliente puede recibir `SOLICITUD_EN_CURSO` en vez del resultado original. | Implementar `Idempotency-Key` persistida por pensionado, comparar el contenido y probar mismo intento repetido, misma clave con contenido distinto y claves entre pensionados. |
+| La identidad de desarrollo se suplante fuera del entorno local. | Alta si se publica sin un gateway confiable. | Crítico: acceso a datos del pensionado identificado en el encabezado. | En producción, aceptar `X-Pensionado-Id` solo desde el gateway autenticado y bloquear el acceso directo al API. Verificar con una prueba que una identidad ausente o no confiable no pueda leer ni radicar. El proxy de desarrollo no autentica. |
+| La sesión y reautenticación no representan un proveedor real. | Media al desplegar la SPA sin integración de gateway. | Alto: expiración o reautenticación podría no coincidir con la sesión real. | Integrar con el gateway antes de producción; probar 401 `SESION_EXPIRADA`, preservación del formulario en memoria y nueva simulación antes de aceptar. La reautenticación actual es simulada. |
+| La auditoría automatizada no cubra todas las combinaciones de navegador y uso manual. | Media. axe se ejecutó con Chromium sobre la pantalla inicial y el resultado viable. | Medio/alto para las personas usuarias que dependen de teclado o tecnología asistiva. | Mantener axe en el flujo de verificación; hacer revisión manual de teclado/diálogo y probar Chrome, Edge y Firefox antes de declarar WCAG 2.2 AA completo. |
+| La carga sintética de rendimiento altere una base con datos reales. | Baja si se sigue el README; alta si el perfil se apunta por error a otra BD. | Alto: inserción o eliminación de datos ajenos. | Ejecutar `perf` solo en base local aislada; revisar `current_database()` antes de cargar o limpiar. El script de limpieza usa prefijos `TEST` y `LP-`; comprobar su alcance antes de ejecutarlo. |
+
+## Alcance de estas mitigaciones
+
+Los umbrales y las pruebas descritos corresponden al entorno local y a datos sintéticos. Las tareas para pagaduría, gateway real y compatibilidad manual entre navegadores son pendientes verificables; este borrador no las marca como resueltas.
