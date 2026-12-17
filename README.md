@@ -1,6 +1,6 @@
 # Libranza en línea — Banco Meridiano
 
-Backend de la Parte 1 de la prueba técnica. Implementa simulación y radicación de libranzas con Spring WebFlux, R2DBC y PostgreSQL. La interfaz Angular y las verificaciones de rendimiento siguen pendientes.
+Aplicación de prueba técnica full-stack para simular y radicar libranzas. El backend usa Spring WebFlux, R2DBC y PostgreSQL; la interfaz usa Angular 21.
 
 ## Requisitos
 
@@ -36,6 +36,8 @@ mvn test
 
 Docker debe estar activo porque la prueba de integración usa PostgreSQL con Testcontainers. La última ejecución reportada el 16 de diciembre de 2026 terminó con 18 tests, 0 fallos y `BUILD SUCCESS`.
 
+Para iniciar el cliente, abre otra terminal desde `frontend` y sigue `frontend/README.md`. Las pruebas unitarias se ejecutan con `npx ng test --watch=false`; la auditoría axe/Playwright con `npm run test:a11y` después de instalar Chromium con `npx playwright install chromium`.
+
 ## Endpoints
 
 - `POST /api/v1/libranzas/simulaciones`: recibe monto y plazo opcionales; devuelve límites, capacidad disponible, cuenta enmascarada y, si ambos datos llegan, la cuota calculada.
@@ -43,7 +45,8 @@ Docker debe estar activo porque la prueba de integración usa PostgreSQL con Tes
 
 Ambos endpoints requieren `X-Pensionado-Id`. Los errores usan `application/problem+json`; las respuestas indican `Cache-Control: no-store`.
 
-## Pendientes conocidos
+## Estado y pendientes conocidos
 
 - D-06 (`Idempotency-Key`) todavía no está implementada; el diferimiento y el plan de trabajo están en `DECISIONES.md` como borrador para revisión.
-- La Parte 2 (pantalla Angular) y la revisión automática de accesibilidad siguen pendientes. La medición local con k6 está registrada en `DECISIONES.md`: simulación p95 196,84 ms (objetivo 150 ms, no alcanzado) y radicación p95 147,23 ms (objetivo 300 ms, alcanzado), con 50 VUs y 25.000 iteraciones por escenario.
+- La pantalla permite simular y radicar, y conserva el formulario ante la expiración de sesión. axe/Playwright se ejecutó en la pantalla inicial y el resultado de simulación: cero violaciones críticas o serias.
+- La medición local con k6 está registrada en `DECISIONES.md`: simulación p95 196,84 ms (objetivo 150 ms, no alcanzado) y radicación p95 147,23 ms (objetivo 300 ms, alcanzado), con 50 VUs y 25.000 iteraciones por escenario.
