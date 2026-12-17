@@ -107,7 +107,7 @@
                 <div class="quote-total"><dt>Cuota total mensual</dt><dd>{{ pesos(detalle.cuotaTotal) }}</dd></div>
               </dl>
               @if (!detalle.viable && detalle.motivo) {
-                <p class="field-error">{{ detalle.motivo }}</p>
+                <p class="field-error">{{ textoMotivo(detalle.motivo) }}</p>
               }
               <button class="primary-button" type="button" [disabled]="!puedeRadicar" (click)="radicar()">
                 {{ radicando() ? 'Radicando solicitud…' : 'Aceptar simulación' }}
@@ -133,7 +133,7 @@
               <div><dt>Plazo</dt><dd>{{ solicitud.plazoMeses }} meses</dd></div>
               <div><dt>Cuota total mensual</dt><dd>{{ pesos(solicitud.cuotaTotal) }}</dd></div>
               <div><dt>Cuenta de abono</dt><dd>{{ solicitud.cuentaAbono }}</dd></div>
-              <div><dt>Radicada en</dt><dd>{{ solicitud.radicadaEn }}</dd></div>
+              <div><dt>Radicada en</dt><dd>{{ fechaBogota(solicitud.radicadaEn) }}</dd></div>
             </dl>
           </section>
         }
@@ -165,5 +165,7 @@
     }
   </dialog>
 
-  <footer class="footer">La simulación es informativa y está sujeta a validación al momento de la solicitud.</footer>
+  <footer class="footer">
+    Las cuotas se calculan con las reglas vigentes del servicio. Al radicar, el sistema vuelve a validarlas y la solicitud queda en revisión de la pagaduría.
+  </footer>
 </div>

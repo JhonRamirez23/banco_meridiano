@@ -2,7 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { App, esSesionExpirada, simulacionPuedeRadicarse } from './app';
+import {
+  App,
+  esSesionExpirada,
+  formatearFechaBogota,
+  simulacionPuedeRadicarse,
+  textoMotivoSimulacion,
+} from './app';
 import { SimulacionResponse } from './simulacion.api';
 
 const resultadoViable: SimulacionResponse = {
@@ -47,6 +53,7 @@ describe('App', () => {
     expect(compiled.querySelector('label[for="monto"]')?.textContent).toContain('Monto solicitado');
     expect(compiled.querySelector('label[for="plazo"]')?.textContent).toContain('Plazo');
     expect(compiled.querySelector('dialog[aria-labelledby="session-title"]')).not.toBeNull();
+    expect(compiled.querySelector('footer')?.textContent).toContain('la solicitud queda en revisión de la pagaduría');
     fixture.destroy();
   });
 });
@@ -89,6 +96,25 @@ describe('expiración de sesión', () => {
       status: 500,
       error: { codigo: 'SESION_EXPIRADA' },
     }))).toBe(false);
+  });
+});
+
+describe('formato de fecha de radicación', () => {
+  it('presenta la fecha en español y en la zona horaria de Bogotá', () => {
+    const fecha = formatearFechaBogota('2026-12-16T19:06:31.527954286-05:00');
+
+    expect(fecha).toContain('16 de diciembre de 2026');
+    expect(fecha).toContain('7:06');
+    expect(fecha).not.toContain('T19:06');
+  });
+});
+
+describe('mensajes de viabilidad', () => {
+  it('explica que ya existe una solicitud en curso sin mostrar el código técnico', () => {
+    const mensaje = textoMotivoSimulacion('SOLICITUD_EN_CURSO');
+
+    expect(mensaje).toContain('Ya tienes una solicitud de libranza en curso');
+    expect(mensaje).not.toContain('SOLICITUD_EN_CURSO');
   });
 });
 

@@ -28,8 +28,27 @@ type EstadoSimulacion = {
 
 type AvisoSesion = 'inactiva' | 'expirada';
 
+const mensajesDeRegla: Record<string, string> = {
+  SOLICITUD_EN_CURSO: 'Ya tienes una solicitud de libranza en curso. No puedes radicar otra mientras esté pendiente.',
+  PLAZO_EXCEDE_EDAD: 'El plazo supera la edad máxima permitida.',
+  CAPACIDAD_INSUFICIENTE: 'La cuota supera tu capacidad disponible.',
+  CUOTA_DESACTUALIZADA: 'Las condiciones cambiaron. Vuelve a simular para continuar.',
+};
+
 export function esSesionExpirada(error: HttpErrorResponse): boolean {
   return error.status === 401 && error.error?.codigo === 'SESION_EXPIRADA';
+}
+
+export function formatearFechaBogota(instante: string): string {
+  return new Intl.DateTimeFormat('es-CO', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+    timeZone: 'America/Bogota',
+  }).format(new Date(instante));
+}
+
+export function textoMotivoSimulacion(motivo: string | null): string {
+  return motivo ? mensajesDeRegla[motivo] ?? 'La simulación no cumple las condiciones para radicar.' : '';
 }
 
 export function simulacionPuedeRadicarse(
@@ -141,6 +160,14 @@ export class App implements OnInit {
     }).format(valor);
   }
 
+  protected fechaBogota(instante: string): string {
+    return formatearFechaBogota(instante);
+  }
+
+  protected textoMotivo(motivo: string | null): string {
+    return textoMotivoSimulacion(motivo);
+  }
+
   protected get errorMonto(): boolean {
     const control = this.formulario.controls.monto;
     return control.invalid && (control.dirty || control.touched);
@@ -220,13 +247,9 @@ export class App implements OnInit {
           return of(null);
         }
         const codigo = error.error?.codigo;
-        const mensajes: Record<string, string> = {
-          SOLICITUD_EN_CURSO: 'Ya tienes una solicitud de libranza en curso.',
-          PLAZO_EXCEDE_EDAD: 'El plazo supera la edad máxima permitida.',
-          CAPACIDAD_INSUFICIENTE: 'La cuota supera tu capacidad disponible.',
-          CUOTA_DESACTUALIZADA: 'Las condiciones cambiaron. Vuelve a simular para continuar.',
-        };
-        this.errorRadicacion.set(mensajes[codigo] ?? 'No fue posible radicar la solicitud. Intenta de nuevo.');
+        this.errorRadicacion.set(
+          mensajesDeRegla[codigo] ?? 'No fue posible radicar la solicitud. Intenta de nuevo.',
+        );
         return of(null);
       }),
       finalize(() => this.programarAvisoSesion()),
