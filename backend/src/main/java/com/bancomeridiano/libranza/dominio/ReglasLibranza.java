@@ -57,16 +57,23 @@ public class ReglasLibranza {
 			long montoMinimo,
 			long montoMaximoConfigurado,
 			long incrementoMonto) {
-		long monto = montoMaximoConfigurado - montoMaximoConfigurado % incrementoMonto;
+		long indiceMinimo = montoMinimo / incrementoMonto
+				+ (montoMinimo % incrementoMonto == 0 ? 0 : 1);
+		long indiceMaximo = montoMaximoConfigurado / incrementoMonto;
+		long montoMaximo = 0L;
 
-		while (monto >= montoMinimo) {
+		while (indiceMinimo <= indiceMaximo) {
+			long indiceMedio = indiceMinimo + (indiceMaximo - indiceMinimo) / 2;
+			long monto = indiceMedio * incrementoMonto;
 			Cuota cuota = calculadoraCuota.calcular(monto, plazoMeses, tasaEA, seguroPorMillon);
 			if (cuota.cuotaTotal() <= capacidadDisponible) {
-				return monto;
+				montoMaximo = monto;
+				indiceMinimo = indiceMedio + 1;
+			} else {
+				indiceMaximo = indiceMedio - 1;
 			}
-			monto -= incrementoMonto;
 		}
 
-		return 0L;
+		return montoMaximo;
 	}
 }

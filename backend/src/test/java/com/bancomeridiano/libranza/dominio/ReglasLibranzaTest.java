@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
@@ -56,6 +57,31 @@ class ReglasLibranzaTest {
 				100_000L);
 
 		assertThat(montoMaximo).isEqualTo(36_300_000L);
+	}
+
+	@Test
+	void calculaElMontoMaximoSinRecorrerTodosLosMontos() {
+		AtomicInteger calculos = new AtomicInteger();
+		CalculadoraCuota calculadoraContada = new CalculadoraCuota() {
+			@Override
+			public Cuota calcular(long monto, int plazoMeses, BigDecimal tasaEA, long seguroPorMillon) {
+				calculos.incrementAndGet();
+				return super.calcular(monto, plazoMeses, tasaEA, seguroPorMillon);
+			}
+		};
+		ReglasLibranza reglasConContador = new ReglasLibranza(calculadoraContada);
+
+		long montoMaximo = reglasConContador.montoMaximo(
+				798_000L,
+				84,
+				new BigDecimal("19.5"),
+				950L,
+				1_000_000L,
+				80_000_000L,
+				100_000L);
+
+		assertThat(montoMaximo).isEqualTo(36_300_000L);
+		assertThat(calculos.get()).isLessThanOrEqualTo(10);
 	}
 
 	@Test

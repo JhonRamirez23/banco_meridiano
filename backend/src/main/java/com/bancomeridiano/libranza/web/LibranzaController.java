@@ -21,7 +21,6 @@ import org.springframework.web.bind.annotation.RestController;
 import com.bancomeridiano.libranza.config.ReglasLibranzaProperties;
 import com.bancomeridiano.libranza.datos.Libranza;
 import com.bancomeridiano.libranza.datos.Pensionado;
-import com.bancomeridiano.libranza.datos.PensionadoRepository;
 import com.bancomeridiano.libranza.datos.ResumenLibranzas;
 import com.bancomeridiano.libranza.dominio.CalculadoraCuota;
 import com.bancomeridiano.libranza.dominio.Cuota;
@@ -33,7 +32,6 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping("/api/v1/libranzas")
 public class LibranzaController {
-	private final PensionadoRepository pensionadoRepository;
 	private final R2dbcEntityTemplate entityTemplate;
 	private final DatabaseClient databaseClient;
 	private final ReglasLibranzaProperties propiedades;
@@ -42,14 +40,12 @@ public class LibranzaController {
 	private final Clock clock;
 
 	public LibranzaController(
-			PensionadoRepository pensionadoRepository,
 			R2dbcEntityTemplate entityTemplate,
 			DatabaseClient databaseClient,
 			ReglasLibranzaProperties propiedades,
 			ReglasLibranza reglas,
 			CalculadoraCuota calculadora,
 			Clock clock) {
-		this.pensionadoRepository = pensionadoRepository;
 		this.entityTemplate = entityTemplate;
 		this.databaseClient = databaseClient;
 		this.propiedades = propiedades;
@@ -67,9 +63,8 @@ public class LibranzaController {
 					"Falta la identidad del pensionado."));
 		}
 
-		return cargarPensionado(pensionadoId)
-				.flatMap(pensionado -> resumirPorPensionado(pensionadoId)
-						.map(resumen -> crearSimulacion(pensionado, resumen, solicitud)))
+		return cargarContextoPensionado(pensionadoId)
+				.map(contexto -> crearSimulacion(contexto.pensionado(), contexto.resumen(), solicitud))
 				.map(respuesta -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(respuesta));
 	}
 
@@ -83,33 +78,40 @@ public class LibranzaController {
 					"Falta la identidad del pensionado."));
 		}
 
-		return cargarPensionado(pensionadoId)
-				.flatMap(pensionado -> resumirPorPensionado(pensionadoId)
-						.flatMap(resumen -> validarYGuardar(pensionado, resumen, solicitud)))
+		return cargarContextoPensionado(pensionadoId)
+				.flatMap(contexto -> validarYGuardar(contexto.pensionado(), contexto.resumen(), solicitud))
 				.map(respuesta -> ResponseEntity.status(HttpStatus.CREATED)
 						.cacheControl(CacheControl.noStore())
 						.body(respuesta));
 	}
 
-	private Mono<Pensionado> cargarPensionado(String pensionadoId) {
-		return pensionadoRepository.findById(pensionadoId)
-				.switchIfEmpty(Mono.error(new ErrorApi(HttpStatus.NOT_FOUND, "PENSIONADO_NO_ENCONTRADO",
-						"No existe el pensionado solicitado.")));
-	}
-
-	private Mono<ResumenLibranzas> resumirPorPensionado(String pensionadoId) {
+	private Mono<ContextoPensionado> cargarContextoPensionado(String pensionadoId) {
 		return databaseClient.sql("""
-				SELECT COALESCE(SUM(cuota_mensual) FILTER (WHERE estado = 'VIGENTE'), 0) AS cuotas_vigentes,
-				       EXISTS (SELECT 1 FROM libranza l2
-				               WHERE l2.pensionado_id = :pensionadoId AND l2.estado = 'RADICADA') AS solicitud_en_curso
-				FROM libranza l
-				WHERE l.pensionado_id = :pensionadoId
+				SELECT p.id, p.documento, p.nombre, p.fecha_nacimiento, p.mesada, p.cuenta_abono,
+				       COALESCE(SUM(l.cuota_mensual) FILTER (WHERE l.estado = 'VIGENTE'), 0) AS cuotas_vigentes,
+				       COALESCE(BOOL_OR(l.estado = 'RADICADA'), FALSE) AS solicitud_en_curso
+				FROM pensionado p
+				LEFT JOIN libranza l ON l.pensionado_id = p.id
+				WHERE p.id = :pensionadoId
+				GROUP BY p.id, p.documento, p.nombre, p.fecha_nacimiento, p.mesada, p.cuenta_abono
 				""")
 				.bind("pensionadoId", pensionadoId)
-				.map((row, metadata) -> new ResumenLibranzas(
-						java.util.Objects.requireNonNullElse(row.get("cuotas_vigentes", Long.class), 0L),
-						Boolean.TRUE.equals(row.get("solicitud_en_curso", Boolean.class))))
-				.one();
+				.map((row, metadata) -> {
+					Pensionado pensionado = new Pensionado(
+							row.get("id", String.class),
+							row.get("documento", String.class),
+							row.get("nombre", String.class),
+							row.get("fecha_nacimiento", LocalDate.class),
+							row.get("mesada", Long.class),
+							row.get("cuenta_abono", String.class));
+					ResumenLibranzas resumen = new ResumenLibranzas(
+							java.util.Objects.requireNonNullElse(row.get("cuotas_vigentes", Long.class), 0L),
+							Boolean.TRUE.equals(row.get("solicitud_en_curso", Boolean.class)));
+					return new ContextoPensionado(pensionado, resumen);
+				})
+				.one()
+				.switchIfEmpty(Mono.error(new ErrorApi(HttpStatus.NOT_FOUND, "PENSIONADO_NO_ENCONTRADO",
+						"No existe el pensionado solicitado.")));
 	}
 
 	private SimulacionResponse crearSimulacion(
@@ -224,5 +226,8 @@ public class LibranzaController {
 
 	private String enmascarar(String cuenta) {
 		return "XXXX" + cuenta.substring(Math.max(0, cuenta.length() - 4));
+	}
+
+	private record ContextoPensionado(Pensionado pensionado, ResumenLibranzas resumen) {
 	}
 }
