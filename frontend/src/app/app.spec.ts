@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { App, simulacionPuedeRadicarse } from './app';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { App, esSesionExpirada, simulacionPuedeRadicarse } from './app';
 import { SimulacionResponse } from './simulacion.api';
 
 const resultadoViable: SimulacionResponse = {
@@ -45,6 +46,7 @@ describe('App', () => {
     expect(compiled.querySelector('h1')?.textContent).toContain('Calcula tu libranza');
     expect(compiled.querySelector('label[for="monto"]')?.textContent).toContain('Monto solicitado');
     expect(compiled.querySelector('label[for="plazo"]')?.textContent).toContain('Plazo');
+    expect(compiled.querySelector('dialog[aria-labelledby="session-title"]')).not.toBeNull();
     fixture.destroy();
   });
 });
@@ -67,5 +69,70 @@ describe('habilitación de la radicación', () => {
   it('bloquea una simulación que no corresponde al formulario actual', () => {
     expect(simulacionPuedeRadicarse(resultadoViable, 34_000_000, 84, false)).toBe(false);
     expect(simulacionPuedeRadicarse(resultadoViable, 35_000_000, 72, false)).toBe(false);
+  });
+});
+
+describe('expiración de sesión', () => {
+  it('reconoce el problema SESION_EXPIRADA del servidor', () => {
+    expect(esSesionExpirada(new HttpErrorResponse({
+      status: 401,
+      error: { codigo: 'SESION_EXPIRADA' },
+    }))).toBe(true);
+  });
+
+  it('no confunde otros errores con una sesión expirada', () => {
+    expect(esSesionExpirada(new HttpErrorResponse({
+      status: 401,
+      error: { codigo: 'NO_AUTORIZADO' },
+    }))).toBe(false);
+    expect(esSesionExpirada(new HttpErrorResponse({
+      status: 500,
+      error: { codigo: 'SESION_EXPIRADA' },
+    }))).toBe(false);
+  });
+});
+
+describe('aviso de inactividad', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('muestra el diálogo a los cuatro minutos y no envía un latido automático', () => {
+    const fixture = TestBed.createComponent(App);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+
+    const dialogo = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
+    Object.defineProperty(dialogo, 'showModal', {
+      value: () => dialogo.setAttribute('open', ''),
+    });
+
+    vi.advanceTimersByTime(400);
+    const simulacionInicial = http.expectOne('/api/v1/libranzas/simulaciones');
+    simulacionInicial.flush({
+      montoMinimo: 1_000_000,
+      montoMaximo: 36_300_000,
+      plazoMinimo: 12,
+      plazoMaximo: 100,
+      capacidadDisponible: 798_000,
+      cuentaAbono: 'XXXX2345',
+      simulacion: null,
+    });
+
+    vi.advanceTimersByTime(4 * 60 * 1000);
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+
+    expect(dialogo.hasAttribute('open')).toBe(true);
+    expect(dialogo.textContent).toContain('Seguir conectado');
+    expect(http.match('/api/v1/libranzas/simulaciones')).toHaveLength(0);
+    fixture.destroy();
+    http.verify();
   });
 });

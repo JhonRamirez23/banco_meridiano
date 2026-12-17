@@ -297,6 +297,29 @@ h1 {
   color: #145b36;
 }
 
+.session-dialog {
+  width: min(100% - 2rem, 30rem);
+  padding: 1.5rem;
+  border: 1px solid #a9b9c9;
+  border-radius: 0.85rem;
+  color: #172b40;
+  box-shadow: 0 1rem 3rem rgb(8 25 44 / 30%);
+}
+
+.session-dialog::backdrop {
+  background: rgb(8 25 44 / 62%);
+}
+
+.session-dialog h2 {
+  margin-bottom: 0.75rem;
+  color: #102b4e;
+}
+
+.session-dialog p:not(.eyebrow, .field-error) {
+  color: #40566d;
+  line-height: 1.55;
+}
+
 .status-message,
 .notice {
   margin: 0;

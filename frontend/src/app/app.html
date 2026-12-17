@@ -141,5 +141,29 @@
     </section>
   </main>
 
+  <dialog
+    #dialogoSesion
+    class="session-dialog"
+    aria-labelledby="session-title"
+    (cancel)="cancelarCierreSesion($event)"
+  >
+    @if (avisoSesion() === 'inactiva') {
+      <p class="eyebrow">Sesión sin actividad</p>
+      <h2 id="session-title">¿Sigues conectado?</h2>
+      <p>Han pasado cuatro minutos sin solicitudes. Puedes seguir conectado para continuar con la simulación.</p>
+      @if (errorSesion()) {
+        <p class="field-error" role="alert">{{ errorSesion() }}</p>
+      }
+      <button class="primary-button" type="button" [disabled]="latidoPendiente()" (click)="seguirConectado()">
+        {{ latidoPendiente() ? 'Verificando sesión…' : 'Seguir conectado' }}
+      </button>
+    } @else if (avisoSesion() === 'expirada') {
+      <p class="eyebrow">Sesión expirada</p>
+      <h2 id="session-title">Vuelve a simular para continuar</h2>
+      <p>Conservamos los valores del formulario en esta página. Reautentícate y verificaremos de nuevo las condiciones antes de radicar.</p>
+      <button class="primary-button" type="button" (click)="reautenticar()">Reautenticar</button>
+    }
+  </dialog>
+
   <footer class="footer">La simulación es informativa y está sujeta a validación al momento de la solicitud.</footer>
 </div>

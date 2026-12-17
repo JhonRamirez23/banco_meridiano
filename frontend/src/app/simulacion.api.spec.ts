@@ -37,6 +37,23 @@ describe('SimulacionApi', () => {
     request.flush(respuesta);
   });
 
+  it('usa una simulación sin cuerpo como latido cuando la persona lo solicita', () => {
+    api.simular(null).subscribe();
+
+    const request = http.expectOne('/api/v1/libranzas/simulaciones');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toBeNull();
+    request.flush({
+      montoMinimo: 1_000_000,
+      montoMaximo: 36_300_000,
+      plazoMinimo: 12,
+      plazoMaximo: 100,
+      capacidadDisponible: 798_000,
+      cuentaAbono: 'XXXX2345',
+      simulacion: null,
+    });
+  });
+
   it('envía la cuota total aceptada y recibe la confirmación de radicación', () => {
     const solicitud = { monto: 1_000_000, plazoMeses: 12, cuotaTotalAceptada: 91_506 };
     const respuesta: RadicacionResponse = {

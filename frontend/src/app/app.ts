@@ -1,8 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { isPlatformBrowser } from '@angular/common';
-import { Component, DestroyRef, OnInit, PLATFORM_ID, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  PLATFORM_ID,
+  ViewChild,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { catchError, debounceTime, map, of, startWith, switchMap, tap } from 'rxjs';
+import { Subscription, catchError, debounceTime, finalize, map, of, startWith, switchMap, tap, timer } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   RadicacionResponse,
@@ -16,6 +25,12 @@ type EstadoSimulacion = {
   resultado: SimulacionResponse | null;
   error: string | null;
 };
+
+type AvisoSesion = 'inactiva' | 'expirada';
+
+export function esSesionExpirada(error: HttpErrorResponse): boolean {
+  return error.status === 401 && error.error?.codigo === 'SESION_EXPIRADA';
+}
 
 export function simulacionPuedeRadicarse(
   respuesta: SimulacionResponse | null,
@@ -42,6 +57,11 @@ export class App implements OnInit {
   private readonly api = inject(SimulacionApi);
   private readonly destroyRef = inject(DestroyRef);
   private readonly esNavegador = isPlatformBrowser(inject(PLATFORM_ID));
+  private temporizadorSesion: Subscription | null = null;
+  private focoSesionPendiente: ReturnType<typeof setTimeout> | null = null;
+
+  @ViewChild('dialogoSesion')
+  private dialogoSesion?: ElementRef<HTMLDialogElement>;
 
   protected readonly formulario = new FormGroup({
     monto: new FormControl<number | null>(null, montoValidator()),
@@ -53,9 +73,18 @@ export class App implements OnInit {
   protected readonly radicando = signal(false);
   protected readonly resultadoRadicacion = signal<RadicacionResponse | null>(null);
   protected readonly errorRadicacion = signal<string | null>(null);
+  protected readonly avisoSesion = signal<AvisoSesion | null>(null);
+  protected readonly latidoPendiente = signal(false);
+  protected readonly errorSesion = signal<string | null>(null);
 
   ngOnInit(): void {
     if (!this.esNavegador) return;
+
+    this.programarAvisoSesion();
+    this.destroyRef.onDestroy(() => {
+      this.temporizadorSesion?.unsubscribe();
+      if (this.focoSesionPendiente !== null) clearTimeout(this.focoSesionPendiente);
+    });
 
     this.formulario.valueChanges
       .pipe(
@@ -77,16 +106,22 @@ export class App implements OnInit {
           if (valores.monto != null) solicitud.monto = valores.monto;
           if (valores.plazoMeses != null) solicitud.plazoMeses = valores.plazoMeses;
 
+          this.cancelarAvisoSesion();
           return this.api.simular(Object.keys(solicitud).length ? solicitud : null).pipe(
             map((resultado): EstadoSimulacion => ({ resultado, error: null })),
-            catchError((error: HttpErrorResponse) =>
-              of<EstadoSimulacion>({
+            catchError((error: HttpErrorResponse) => {
+              if (esSesionExpirada(error)) {
+                this.abrirAvisoSesion('expirada');
+                return of<EstadoSimulacion>({ resultado: null, error: null });
+              }
+              return of<EstadoSimulacion>({
                 resultado: null,
                 error: error.status === 404
                   ? 'No encontramos los datos del pensionado.'
                   : 'No fue posible consultar la simulación. Intenta de nuevo.',
-              }),
-            ),
+              });
+            }),
+            finalize(() => this.programarAvisoSesion()),
           );
         }),
         takeUntilDestroyed(this.destroyRef),
@@ -128,12 +163,49 @@ export class App implements OnInit {
       );
   }
 
+  protected cancelarCierreSesion(evento: Event): void {
+    evento.preventDefault();
+  }
+
+  protected seguirConectado(): void {
+    if (this.latidoPendiente()) return;
+    this.latidoPendiente.set(true);
+    this.errorSesion.set(null);
+    this.cancelarAvisoSesion();
+
+    this.api.simular(null).pipe(
+      catchError((error: HttpErrorResponse) => {
+        if (esSesionExpirada(error)) {
+          this.abrirAvisoSesion('expirada');
+          return of(null);
+        }
+        this.errorSesion.set('No fue posible renovar la sesión. Intenta de nuevo.');
+        return of(null);
+      }),
+      finalize(() => {
+        this.latidoPendiente.set(false);
+        this.programarAvisoSesion();
+      }),
+    ).subscribe((respuesta) => {
+      if (!respuesta) return;
+      this.cerrarAvisoSesion();
+      this.formulario.updateValueAndValidity({ emitEvent: true });
+    });
+  }
+
+  protected reautenticar(): void {
+    this.errorSesion.set(null);
+    this.cerrarAvisoSesion();
+    this.formulario.updateValueAndValidity({ emitEvent: true });
+  }
+
   protected radicar(): void {
     if (!this.puedeRadicar) return;
 
     const simulacion = this.resultado()?.simulacion;
     if (!simulacion) return;
 
+    this.cancelarAvisoSesion();
     this.radicando.set(true);
     this.errorRadicacion.set(null);
     this.api.radicar({
@@ -142,6 +214,11 @@ export class App implements OnInit {
       cuotaTotalAceptada: simulacion.cuotaTotal,
     }).pipe(
       catchError((error: HttpErrorResponse) => {
+        if (esSesionExpirada(error)) {
+          this.abrirAvisoSesion('expirada');
+          this.errorRadicacion.set(null);
+          return of(null);
+        }
         const codigo = error.error?.codigo;
         const mensajes: Record<string, string> = {
           SOLICITUD_EN_CURSO: 'Ya tienes una solicitud de libranza en curso.',
@@ -152,10 +229,43 @@ export class App implements OnInit {
         this.errorRadicacion.set(mensajes[codigo] ?? 'No fue posible radicar la solicitud. Intenta de nuevo.');
         return of(null);
       }),
+      finalize(() => this.programarAvisoSesion()),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((respuesta) => {
       if (respuesta) this.resultadoRadicacion.set(respuesta);
       this.radicando.set(false);
     });
+  }
+
+  private cancelarAvisoSesion(): void {
+    this.temporizadorSesion?.unsubscribe();
+    this.temporizadorSesion = null;
+  }
+
+  private programarAvisoSesion(): void {
+    this.cancelarAvisoSesion();
+    if (!this.esNavegador || this.avisoSesion() !== null) return;
+
+    this.temporizadorSesion = timer(4 * 60 * 1000)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.abrirAvisoSesion('inactiva'));
+  }
+
+  private abrirAvisoSesion(aviso: AvisoSesion): void {
+    this.avisoSesion.set(aviso);
+    this.resultado.set(null);
+    this.focoSesionPendiente = setTimeout(() => {
+      const dialogo = this.dialogoSesion?.nativeElement;
+      if (!dialogo) return;
+      if (!dialogo.open) dialogo.showModal();
+      dialogo.querySelector<HTMLButtonElement>('button')?.focus();
+      this.focoSesionPendiente = null;
+    });
+  }
+
+  private cerrarAvisoSesion(): void {
+    const dialogo = this.dialogoSesion?.nativeElement;
+    if (dialogo?.open) dialogo.close();
+    this.avisoSesion.set(null);
   }
 }
